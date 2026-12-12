@@ -9,7 +9,9 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "guard": "node .githooks/guard.mjs all",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.0",

@@ -1,0 +1,8 @@
+# Words that are not private, one per line. Matching is case-insensitive and whole-word.
+# Public on purpose: the default friend and the author credit.
+Hazriq
+# The app's own placeholders and generic project names.
+Friend 1
+Friend 2
+New Receipt
+Test
