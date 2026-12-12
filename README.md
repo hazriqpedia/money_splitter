@@ -40,6 +40,24 @@ No installation needed — just open it in your browser and start splitting.
 6. **Export** — hit **Split Project!** to download a PNG summary (ready to drop into a group chat) and a JSON backup.
 
 > **Tip:** your projects are saved automatically in your browser. Come back any time and everything will still be there.
+>
+> Running it yourself and want the data to survive clearing browser data? See [Saving to a folder](#saving-to-a-folder-optional).
+
+---
+
+## Saving to a folder (optional)
+
+By default projects live in your browser's `localStorage`. When you run the app with `npm run dev` or `npm run preview`, you can keep them as plain JSON files in a folder instead, for example one that a cloud drive syncs:
+
+```bash
+cp .env.example .env   # then edit the path; git ignores .env
+```
+
+```
+MONEY_SPLITTER_DATA=~/Documents/Private/main-quest/money-splitter
+```
+
+Restart the server. Each project becomes `<folder>/projects/<id>.json`. The first time, projects already in your browser are copied into the folder (the browser copy is left alone). The Dashboard footer says whether it is saving to disk or to the browser. Leave the variable out to go back to browser storage. Static hosting has no API, so it always uses the browser. Use one computer at a time: synced folders do not merge edits.
 
 ---
 

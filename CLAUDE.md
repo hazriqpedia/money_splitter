@@ -42,13 +42,15 @@ src/
 ├── types.ts                    # Shared interfaces (Friend, Item, Receipt, Project)
 ├── index.css                   # Global styles + Tailwind import
 ├── store/
-│   └── ProjectContext.tsx      # React Context, all mutations, localStorage sync
+│   ├── ProjectContext.tsx      # React Context, all mutations, localStorage or disk sync
+│   └── diskApi.ts              # Same-origin /api client for disk mode
 └── components/
     ├── Dashboard.tsx            # Project list; create / import JSON / export JSON
     ├── SplitView.tsx            # Active project shell + PNG/JSON export trigger
     ├── BreakdownTable.tsx       # Main editable split table with per-item cost assignment + tax
     ├── ExportView.tsx           # Always-rendered off-screen PNG target (inline styles only)
     └── ValidationTable.tsx     # Per-receipt expected-vs-calculated diff panel
+server/                         # Vite plugin for optional disk storage (Node, not bundled)
 utils/
     └── calculations.ts          # Pure functions: calculateReceiptTotals, calculateGrandTotals
 test/
@@ -75,6 +77,23 @@ Project
 
 `localStorage` keys: `moneySplitter_projects` (JSON array), `moneySplitter_activeProjectId` (string).
 
+## Storage
+
+Two modes, picked at startup by `GET /api/storage` (`src/store/diskApi.ts`):
+
+- **Browser (default)** — `localStorage`, as described under Data model. Used by static builds and any machine with nothing configured.
+- **Disk (opt-in, per machine)** — set `MONEY_SPLITTER_DATA` in the environment or in a git-ignored `.env` (see `.env.example`). It follows how `main-quest` finds its data (`MAIN_QUEST_DATA`). The author points it at `~/Documents/Private/main-quest/money-splitter`, inside the synced data folder and outside every repo. Each project is one file, `<folder>/projects/<project-id>.json`, written atomically (`.tmp` then rename).
+
+Disk mode is served by a Vite plugin (`server/dataPlugin.ts`, helpers in `server/storage.ts`) on both `npm run dev` and `npm run preview`: `GET /api/storage`, `GET /api/projects`, `PUT|DELETE /api/projects/:id`. Writes need a same-host `Origin`; ids are `[A-Za-z0-9_-]` only. The plugin is off under Vitest so tests never touch real data. If the folder's parent is missing the server refuses to start (a synced folder may not have downloaded yet).
+
+In disk mode `ProjectContext` loads from disk, then saves by diffing `projects` against what the disk holds (debounced 300 ms, one write at a time, flushed on `pagehide`) — PUT for changed, DELETE for removed. The first time, if the disk is empty, the existing `localStorage` projects are uploaded once (`moneySplitter_diskMigrated` marks it). `localStorage` is left untouched in disk mode. The Dashboard footer shows which mode is active. iCloud does not merge: use one Mac at a time.
+
+Tests must use invented names and amounts, never real ones from the data folder, and write only to temp dirs.
+
+## Personal-data guard
+
+Git hooks in `.githooks/` (switched on by `npm install` via `prepare`, or `npm run prepare`) block personal data at commit, commit message and push. `guard.mjs` holds no private values; it reads them at run time from the projects in the `MONEY_SPLITTER_DATA` folder and from `private-terms.txt` beside it, and never prints a match. It refuses: `.env`, anything under `data/` or `projects/`, CSV/PDF/spreadsheet/zip files, images not listed in `REVIEWED_IMAGES`, files that look like a saved project (`friends` + `receipts`), IC numbers, emails, tokens, and any friend or project name or distinctive amount found in your real projects. Public words (e.g. the default friend) go in `.githooks/allowed-terms.txt`. If the data folder is named but missing or empty (iCloud still syncing) the commit is refused, not weakened. `npm run guard` audits every file and all history. Never bypass with `--no-verify`; fix the file.
+
 ## State management
 
 All state lives in `ProjectContext`. The single mutation entry point is `updateProject(project: Project)` — pass the full updated project object. It calls `setProjects` which triggers a `useEffect` that writes to `localStorage`.
@@ -95,7 +114,7 @@ Other context methods: `createProject(name)`, `deleteProject(id)`, `importProjec
 
 - **Conditional classes**: use `clsx(...)` or `twMerge(clsx(...))` — never string concatenation.
 - **IDs**: always `uuidv4()` from the `uuid` package.
-- **No backend**: never introduce server-side code, fetch calls to external APIs, or environment variables. This is intentional — the app is designed to be statically hosted.
+- **No hosted backend**: never add a deployed server, calls to external APIs, or required environment variables. The app must keep working when statically hosted, using `localStorage` alone. The one exception is the optional local disk storage (see "Storage" below): it is off unless `MONEY_SPLITTER_DATA` is set, and its only `fetch` calls are same-origin `/api` on the Vite dev/preview server.
 - **Inline styles in ExportView**: `ExportView` must use only inline styles — CSS utility classes are not reliably captured by `dom-to-image-more`. Never add Tailwind classes there.
 - **Calculations are pure**: `calculateReceiptTotals` and `calculateGrandTotals` live in `src/utils/calculations.ts`. Both `BreakdownTable` and `ExportView` import from there — do not duplicate the logic.
 

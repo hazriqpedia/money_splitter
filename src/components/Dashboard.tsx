@@ -19,6 +19,8 @@ export const Dashboard = () => {
     setActiveProject,
     deleteProject,
     importProject,
+    storage,
+    saveError,
   } = useProject();
   const [newProjectName, setNewProjectName] = useState("");
   const [taglineIdx, setTaglineIdx] = useState(0);
@@ -236,6 +238,16 @@ export const Dashboard = () => {
           })
         )}
       </div>
+
+      {storage !== "pending" && (
+        <p className="text-center text-xs text-zinc-600 mt-8">
+          {saveError
+            ? "Couldn't save to disk. Check the dev server."
+            : storage === "disk"
+              ? "Saved to disk"
+              : "Saved in this browser"}
+        </p>
+      )}
     </div>
   );
 };
