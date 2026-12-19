@@ -9,7 +9,7 @@ export interface ProjectContextType {
   storage: StorageMode;
   saveError: boolean;
   activeProject: Project | null;
-  createProject: (name: string) => void;
+  createProject: (name: string, date?: string) => void;
   setActiveProject: (id: string | null) => void;
   deleteProject: (id: string) => void;
   importProject: (project: Project) => void;

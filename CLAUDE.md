@@ -98,7 +98,7 @@ Git hooks in `.githooks/` (switched on by `npm install` via `prepare`, or `npm r
 
 All state lives in `ProjectContext`. The single mutation entry point is `updateProject(project: Project)` — pass the full updated project object. It calls `setProjects` which triggers a `useEffect` that writes to `localStorage`.
 
-Other context methods: `createProject(name)`, `deleteProject(id)`, `importProject(project)`, `setActiveProject(id | null)`.
+Other context methods: `createProject(name, date?)` (`date` is `YYYY-MM-DD`, default today), `deleteProject(id)`, `importProject(project)`, `setActiveProject(id | null)`.
 
 ## Export flows
 

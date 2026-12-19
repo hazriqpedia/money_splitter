@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { Project, Receipt, Item } from '../types';
-import { Plus, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
+import { Plus, Trash2, ChevronDown, ChevronRight, Pencil, Divide } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { calculateReceiptTotals, calculateGrandTotals } from '../utils/calculations';
+import { toDateInputValue, withDate } from '../utils/date';
+import { SplitItemRow } from './SplitItemRow';
 
 interface BreakdownTableProps {
   project: Project;
@@ -11,7 +13,9 @@ interface BreakdownTableProps {
 
 export const BreakdownTable: React.FC<BreakdownTableProps> = ({ project, updateProject }) => {
   const [newTag, setNewTag] = useState('');
+  const [draftDate, setDraftDate] = useState<string | null>(null); // null = not editing
   const [collapsedReceipts, setCollapsedReceipts] = useState<Set<string>>(new Set());
+  const [splittingItemId, setSplittingItemId] = useState<string | null>(null);
   const pendingFocusId = useRef<string | null>(null);
 
   // Runs after every render; only does work when addItem queued a focus target.
@@ -30,6 +34,19 @@ export const BreakdownTable: React.FC<BreakdownTableProps> = ({ project, updateP
       else next.add(id);
       return next;
     });
+  };
+
+  // Saved on Enter or blur, not on each keystroke, so a half-typed year is never stored.
+  const commitDate = () => {
+    if (draftDate === null) return;
+    const date = withDate(project.date, draftDate);
+    if (date !== project.date) updateProject({ ...project, date });
+    setDraftDate(null);
+  };
+
+  const handleDateKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') commitDate();
+    if (e.key === 'Escape') setDraftDate(null);
   };
 
   const handleAddTag = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -132,6 +149,11 @@ export const BreakdownTable: React.FC<BreakdownTableProps> = ({ project, updateP
     updateReceipt({ ...receipt, items: receipt.items.map(i => i.id === itemId ? { ...i, name } : i) });
   };
 
+  const applySplit = (receipt: Receipt, itemId: string, splits: Record<string, number>) => {
+    updateReceipt({ ...receipt, items: receipt.items.map(i => i.id === itemId ? { ...i, splits } : i) });
+    setSplittingItemId(null);
+  };
+
   const grandTotals = calculateGrandTotals(project.receipts, project.friends);
   const allTags = Array.from(new Set([...project.friends.map(f => f.name), ...(project.tags || [])]));
   const hasReceipts = project.receipts.length > 0;
@@ -142,7 +164,29 @@ export const BreakdownTable: React.FC<BreakdownTableProps> = ({ project, updateP
         <div className="flex justify-between items-end mb-3">
           <div>
             <h2 className="text-2xl font-light tracking-tight text-zinc-100">{project.name}</h2>
-            <div className="text-zinc-500 text-sm mt-1">{new Date(project.date).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+            <div className="text-zinc-500 text-sm mt-1">
+              {draftDate !== null ? (
+                <input
+                  type="date"
+                  aria-label="Project date"
+                  autoFocus
+                  value={draftDate}
+                  onChange={e => setDraftDate(e.target.value)}
+                  onBlur={commitDate}
+                  onKeyDown={handleDateKeyDown}
+                  className="bg-transparent border-b border-zinc-600 focus:border-zinc-400 outline-none text-zinc-300 [color-scheme:dark]"
+                />
+              ) : (
+                <button
+                  onClick={() => setDraftDate(toDateInputValue(project.date))}
+                  title="Change date"
+                  className="group flex items-center gap-2 hover:text-zinc-300 transition-colors"
+                >
+                  {new Date(project.date).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
+                  <Pencil size={11} className="text-zinc-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -261,52 +305,72 @@ export const BreakdownTable: React.FC<BreakdownTableProps> = ({ project, updateP
                       <>
                         {/* Items */}
                         {receipt.items.map((item, itemIndex) => (
-                          <tr key={item.id} className="border-b border-zinc-800/50 bg-[#09090b] hover:bg-zinc-900/40 transition-colors group">
-                            <td className="py-1.5 pr-3 pl-6 relative sticky left-0 z-10 bg-[#09090b] group-hover:bg-zinc-900/40 transition-colors">
-                              <div className="absolute left-2 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full border border-zinc-700"></div>
-                              <input
-                                type="text"
-                                value={item.name}
-                                onChange={(e) => updateItemName(receipt.id, item.id, e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    addItem(receipt.id, true);
-                                  }
-                                }}
-                                data-focus-id={item.id}
-                                className="bg-transparent outline-none w-full text-zinc-300 placeholder-zinc-700"
-                                placeholder="Item Name"
-                              />
-                              <button onClick={() => removeItem(receipt.id, item.id)} className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-400 transition-opacity">
-                                <Trash2 size={14} />
-                              </button>
-                            </td>
-                            {project.friends.map((f, friendIndex) => (
-                              <td key={f.id} className="p-0 border-l border-zinc-800/50 relative">
+                          <React.Fragment key={item.id}>
+                            <tr className="border-b border-zinc-800/50 bg-[#09090b] hover:bg-zinc-900/40 transition-colors group">
+                              <td className="py-1.5 pr-3 pl-6 relative sticky left-0 z-10 bg-[#09090b] group-hover:bg-zinc-900/40 transition-colors">
+                                <div className="absolute left-2 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full border border-zinc-700"></div>
                                 <input
-                                  type="number"
-                                  step="0.01"
-                                  value={item.splits[f.id] || ''}
-                                  onChange={(e) => updateItemSplit(receipt.id, item.id, f.id, e.target.value)}
+                                  type="text"
+                                  value={item.name}
+                                  onChange={(e) => updateItemName(receipt.id, item.id, e.target.value)}
                                   onKeyDown={(e) => {
-                                    if (
-                                      e.key === 'Tab' &&
-                                      !e.shiftKey &&
-                                      friendIndex === project.friends.length - 1 &&
-                                      itemIndex === receipt.items.length - 1
-                                    ) {
+                                    if (e.key === 'Enter') {
                                       e.preventDefault();
                                       addItem(receipt.id, true);
                                     }
                                   }}
-                                  className="w-full h-full py-1.5 px-3 bg-transparent outline-none text-center text-zinc-300 focus:bg-zinc-900/50 transition-colors"
-                                  placeholder="-"
+                                  data-focus-id={item.id}
+                                  className="bg-transparent outline-none w-full pr-10 text-zinc-300 placeholder-zinc-700"
+                                  placeholder="Item Name"
                                 />
+                                <button
+                                  onClick={() => setSplittingItemId(splittingItemId === item.id ? null : item.id)}
+                                  title="Split evenly"
+                                  aria-expanded={splittingItemId === item.id}
+                                  className="absolute right-8 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 aria-expanded:text-zinc-200 text-zinc-600 hover:text-zinc-200 transition-opacity"
+                                >
+                                  <Divide size={14} />
+                                </button>
+                                <button onClick={() => removeItem(receipt.id, item.id)} className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 text-zinc-600 hover:text-red-400 transition-opacity">
+                                  <Trash2 size={14} />
+                                </button>
                               </td>
-                            ))}
-                            <td className="border-l border-zinc-800/50"></td>
-                          </tr>
+                              {project.friends.map((f, friendIndex) => (
+                                <td key={f.id} className="p-0 border-l border-zinc-800/50 relative">
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    value={item.splits[f.id] || ''}
+                                    onChange={(e) => updateItemSplit(receipt.id, item.id, f.id, e.target.value)}
+                                    onWheel={(e) => e.currentTarget.blur()}
+                                    onKeyDown={(e) => {
+                                      if (
+                                        e.key === 'Tab' &&
+                                        !e.shiftKey &&
+                                        friendIndex === project.friends.length - 1 &&
+                                        itemIndex === receipt.items.length - 1
+                                      ) {
+                                        e.preventDefault();
+                                        addItem(receipt.id, true);
+                                      }
+                                    }}
+                                    className="w-full h-full py-1.5 px-3 bg-transparent outline-none text-center text-zinc-300 focus:bg-zinc-900/50 transition-colors"
+                                    placeholder="-"
+                                  />
+                                </td>
+                              ))}
+                              <td className="border-l border-zinc-800/50"></td>
+                            </tr>
+                            {splittingItemId === item.id && (
+                              <SplitItemRow
+                                friends={project.friends}
+                                item={item}
+                                colSpan={project.friends.length + 2}
+                                onApply={splits => applySplit(receipt, item.id, splits)}
+                                onCancel={() => setSplittingItemId(null)}
+                              />
+                            )}
+                          </React.Fragment>
                         ))}
 
                         {/* Add Item Row */}
@@ -325,6 +389,7 @@ export const BreakdownTable: React.FC<BreakdownTableProps> = ({ project, updateP
                               type="number"
                               value={receipt.taxPercentage || ''}
                               onChange={e => updateReceipt({ ...receipt, taxPercentage: parseFloat(e.target.value) || 0 })}
+                              onWheel={(e) => e.currentTarget.blur()}
                               className="w-10 bg-zinc-900 border border-zinc-800 rounded px-1.5 py-0.5 outline-none text-right text-zinc-300 focus:border-zinc-600"
                               placeholder="0"
                             />

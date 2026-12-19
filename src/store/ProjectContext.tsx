@@ -3,6 +3,7 @@ import type { Project } from '../types';
 import { v4 as uuidv4 } from 'uuid';
 import { ProjectContext, type StorageMode } from './context';
 import { navigate } from '../utils/navigate';
+import { withDate } from '../utils/date';
 import { loadDiskProjects, saveDiskProject, removeDiskProject } from './diskApi';
 
 const SAVE_DELAY_MS = 300;
@@ -97,11 +98,11 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const activeProject = projects.find(p => p.id === activeProjectId) || null;
 
-  const createProject = (name: string) => {
+  const createProject = (name: string, date = '') => {
     const newProject: Project = {
       id: uuidv4(),
       name,
-      date: new Date().toISOString(),
+      date: withDate(new Date().toISOString(), date),
       friends: [
         { id: uuidv4(), name: 'Hazriq' },
         { id: uuidv4(), name: 'Friend 2' }
