@@ -3,6 +3,7 @@ import { useProject } from "../store/useProject";
 import { Plus, Download, Upload, Trash2, Users, Receipt } from "lucide-react";
 import type { Project } from "../types";
 import { calculateGrandTotals } from "../utils/calculations";
+import { toDateInputValue } from "../utils/date";
 
 const TAGLINES = [
   "Split bills easily, no math degree required.",
@@ -23,6 +24,8 @@ export const Dashboard = () => {
     saveError,
   } = useProject();
   const [newProjectName, setNewProjectName] = useState("");
+  // Empty means today, so a tab left open overnight does not keep yesterday.
+  const [newProjectDate, setNewProjectDate] = useState("");
   const [taglineIdx, setTaglineIdx] = useState(0);
   const [taglineVisible, setTaglineVisible] = useState(true);
 
@@ -40,8 +43,9 @@ export const Dashboard = () => {
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (newProjectName.trim()) {
-      createProject(newProjectName.trim());
+      createProject(newProjectName.trim(), newProjectDate);
       setNewProjectName("");
+      setNewProjectDate("");
     }
   };
 
@@ -104,6 +108,13 @@ export const Dashboard = () => {
             onChange={(e) => setNewProjectName(e.target.value)}
             placeholder="New Project (e.g. Ipoh Trip 2026)"
             className="flex-1 px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-100 focus:outline-none focus:border-zinc-600 transition-colors placeholder:text-zinc-600"
+          />
+          <input
+            type="date"
+            aria-label="Project date"
+            value={newProjectDate || toDateInputValue(new Date().toISOString())}
+            onChange={(e) => setNewProjectDate(e.target.value)}
+            className="px-4 py-3 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-300 focus:outline-none focus:border-zinc-600 transition-colors [color-scheme:dark]"
           />
           <button
             type="submit"

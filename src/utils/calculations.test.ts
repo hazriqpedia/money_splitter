@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateReceiptTotals, calculateGrandTotals, calculateReceiptCalculatedTotal } from './calculations';
+import { calculateReceiptTotals, calculateGrandTotals, calculateReceiptCalculatedTotal, splitEvenly } from './calculations';
 import type { Friend, Receipt } from '../types';
 
 const friends: Friend[] = [
@@ -171,5 +171,23 @@ describe('calculateReceiptCalculatedTotal', () => {
       items: [{ id: 'i1', name: 'Solo', splits: { a: 42.50 } }],
     });
     expect(calculateReceiptCalculatedTotal(r)).toBeCloseTo(42.50);
+  });
+});
+
+describe('splitEvenly', () => {
+  it('splits into equal shares', () => {
+    expect(splitEvenly(13, ['a', 'b'])).toEqual({ a: 6.5, b: 6.5 });
+  });
+
+  it('gives leftover cents to the first people, so shares add up to the total', () => {
+    expect(splitEvenly(10, ['a', 'b', 'c'])).toEqual({ a: 3.34, b: 3.33, c: 3.33 });
+  });
+
+  it('splits a discount the same way', () => {
+    expect(splitEvenly(-10, ['a', 'b', 'c'])).toEqual({ a: -3.34, b: -3.33, c: -3.33 });
+  });
+
+  it('returns nothing when nobody is selected', () => {
+    expect(splitEvenly(10, [])).toEqual({});
   });
 });

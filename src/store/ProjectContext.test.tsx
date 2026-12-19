@@ -52,6 +52,18 @@ describe('createProject', () => {
     act(() => { result.current.createProject('Trip 2'); });
     expect(result.current.projects).toHaveLength(2);
   });
+
+  it('dates the project today unless a day is given', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 2, 5, 9, 0));
+    const { result } = renderHook(() => useProject(), { wrapper });
+    act(() => { result.current.createProject('Today'); });
+    act(() => { result.current.createProject('Earlier', '2026-02-27'); });
+    expect(result.current.projects.map(p => p.date)).toEqual([
+      new Date(2026, 2, 5, 9, 0).toISOString(),
+      new Date(2026, 1, 27, 9, 0).toISOString(),
+    ]);
+  });
 });
 
 describe('deleteProject', () => {

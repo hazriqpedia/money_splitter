@@ -35,6 +35,18 @@ export function calculateGrandTotals(
   return grandTotals;
 }
 
+// Even shares in whole cents. Leftover cents go to the first people, so the shares add up to the total.
+export function splitEvenly(total: number, friendIds: string[]): Record<string, number> {
+  const cents = Math.round(Math.abs(total) * 100);
+  const sign = total < 0 ? -1 : 1;
+  const splits: Record<string, number> = {};
+  friendIds.forEach((id, i) => {
+    const share = Math.floor(cents / friendIds.length) + (i < cents % friendIds.length ? 1 : 0);
+    splits[id] = (sign * share) / 100;
+  });
+  return splits;
+}
+
 // Sum of all splits across all friends + tax — used to validate against the printed receipt total.
 export function calculateReceiptCalculatedTotal(receipt: Receipt): number {
   let subtotal = 0;
