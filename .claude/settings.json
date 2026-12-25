@@ -1,0 +1,17 @@
+{
+  "disableClaudeAiConnectors": true,
+  "permissions": {
+    "deny": [
+      "mcp__*",
+      "Artifact",
+      "Read(~/Documents/Private/main-quest/money/raw/**)",
+      "Read(~/Documents/Private/main-quest/history/**)",
+      "Read(~/Documents/Private/main-quest/private-terms.txt)",
+      "Edit(~/Documents/Private/main-quest/money/raw/**)"
+    ],
+    "ask": [
+      "WebSearch",
+      "WebFetch"
+    ]
+  }
+}

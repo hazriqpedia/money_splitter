@@ -66,6 +66,7 @@ Restart the server. Each project becomes `<folder>/projects/<id>.json`. The firs
 ```bash
 # Install dependencies
 npm install
+npm run prepare   # switches on the git hooks; install scripts are off (.npmrc)
 
 # Start dev server (http://localhost:5173)
 npm run dev
