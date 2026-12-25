@@ -15,7 +15,17 @@ const MAX_BODY = 5 * 1024 * 1024
 function send(res: ServerResponse, status: number, body: unknown) {
   res.statusCode = status
   res.setHeader('Content-Type', 'application/json')
+  res.setHeader('Cache-Control', 'no-store')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
   res.end(JSON.stringify(body))
+}
+
+/** Another website, or another app on this computer, may not read through the browser either. */
+function readAllowed(req: IncomingMessage): boolean {
+  const site = req.headers['sec-fetch-site']
+  if (site !== undefined && site !== 'same-origin' && site !== 'none') return false
+  const origin = req.headers.origin
+  return origin === undefined || origin === `http://${req.headers.host}` || origin === `https://${req.headers.host}`
 }
 
 /** Same-host Origin and a JSON body, so another website cannot write through the browser. */
@@ -61,6 +71,7 @@ export function createApiHandler(folder: string | undefined) {
     if (path !== '/storage' && path !== '/projects' && !path.startsWith('/projects/')) return next()
 
     try {
+      if (!readAllowed(req)) return send(res, 403, { error: 'Only the app itself can use this' })
       if (path === '/storage' && req.method === 'GET') {
         return send(res, 200, { enabled: folder !== undefined })
       }
@@ -119,3 +130,38 @@ export function dataPlugin(): Plugin {
 
 export const dataFolderFor = (root: string) =>
   process.env.VITEST ? undefined : configuredDataFolder(process.env, root)
+
+/**
+ * What a page may load and send to: this server only, so nothing injected into it can call out.
+ * Inline scripts and styles stay allowed, as the dev server's reloading needs them.
+ */
+export const SECURITY_HEADERS = {
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self' data: blob: ws://localhost:*",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+}
+
+/** Stops the app being started where others on the network could reach it (`--host`). */
+export function localOnly(): Plugin {
+  return {
+    name: 'local-only',
+    configResolved(config) {
+      for (const host of [config.server.host, config.preview.host]) {
+        if (host && !['localhost', '127.0.0.1', '::1'].includes(String(host))) {
+          throw new Error('This app holds private figures and runs on this computer only. Start it without --host.')
+        }
+      }
+    },
+  }
+}

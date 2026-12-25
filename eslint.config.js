@@ -5,6 +5,18 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
+/** Nothing builds code or markup from text: imports, mail and statements are written by strangers. */
+const SAFE = {
+  'no-eval': 'error',
+  'no-implied-eval': 'error',
+  'no-new-func': 'error',
+  'no-restricted-syntax': [
+    'error',
+    { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: 'Draw text as text, never as HTML.' },
+    { selector: "AssignmentExpression > MemberExpression.left[property.name=/^(inner|outer)HTML$/]", message: 'Draw text as text, never as HTML.' },
+  ],
+}
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -18,5 +30,6 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: SAFE,
   },
 ])
