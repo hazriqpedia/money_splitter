@@ -26,6 +26,6 @@ Reads must be same-origin, writes need a same-host `Origin`, `cors` is off, a Co
 
 # Personal-data guard
 
-Hooks in `.githooks/` check at commit, commit message and push. `guard.mjs` reads private names and amounts at run time from the data folder and `private-terms.txt` beside it, and never prints a match. It also refuses data files, spreadsheets, PDFs, unreviewed images (`REVIEWED_IMAGES`), IC numbers, emails and tokens. Public words go in `.githooks/allowed-terms.txt`. If the data folder is named but empty or missing, the commit is refused.
+Hooks in `.githooks/` check at commit, commit message and push. `guard.mjs` reads private names and amounts at run time from the data folder and `private-terms.txt` beside it, and never prints a match. It also refuses data files, spreadsheets, PDFs, unreviewed images (`REVIEWED_IMAGES`), IC numbers, emails and tokens. Public words go in `.githooks/allowed-terms.txt`. If the data folder is named but empty or missing, the commit is refused. A name that matches an old, already pushed commit by chance can be accepted by the user in `guard-reviewed-history.txt`, beside `private-terms.txt`; only the `all` audit reads it. Never add an entry without asking.
 
 `npm run guard` audits every file and all history.
