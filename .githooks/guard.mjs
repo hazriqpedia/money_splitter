@@ -9,6 +9,10 @@
  * The private values it looks for are read at run time from the folder named by
  * MONEY_SPLITTER_DATA (environment or .env) and from private-terms.txt in that folder's parent.
  * This file contains none of them, and matches are never printed.
+ *
+ * Old commits cannot be edited, so a name that matches one of them by chance can be accepted in
+ * guard-reviewed-history.txt, beside private-terms.txt and never in the repo: one "<full commit id>
+ * <path>:<line>" per line. Only `all` reads it, and it excuses a name match there and nothing else.
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
@@ -119,41 +123,42 @@ function privateValues() {
 
 const mine = privateValues()
 const problems = []
+const reviewed = new Set(DATA ? lines(join(resolve(DATA, '..'), 'guard-reviewed-history.txt')) : [])
 
 // A named folder that is missing or empty (iCloud has not delivered it) must stop the commit, not quietly weaken the check.
 if (DATA && mine.numbers.size === 0 && mine.terms.length === 0) {
   problems.push('data folder  is named by MONEY_SPLITTER_DATA but missing or empty, so personal values cannot be checked (still syncing?)')
 }
 
-function scanText(label, text, { lockfile = false } = {}) {
+function scanText(label, text, { lockfile = false, nameAccepted = () => false } = {}) {
   if (lockfile) return // generated from the registry: version numbers and hashes only
   for (const [pattern, what] of PATTERNS) if (pattern.test(text)) problems.push(`${label}  ${what}`)
   text.split('\n').forEach((line, i) => {
     const at = `${label}:${i + 1}`
-    if (mine.terms.some((term) => term.test(line))) problems.push(`${at}  a name from your projects or private-terms.txt`)
+    if (mine.terms.some((term) => term.test(line)) && !nameAccepted(i + 1)) problems.push(`${at}  a name from your projects or private-terms.txt`)
     for (const [match] of line.matchAll(NUMBER)) {
       if (mine.numbers.has(Number(match.replaceAll(',', '')))) problems.push(`${at}  a figure that also appears in your projects`)
     }
   })
 }
 
-function scanFile(path, read, label = path) {
+function scanFile(path, read, label = path, nameAccepted) {
   const reason = pathProblem(path)
   if (reason) return void problems.push(`${label}  ${reason}`)
   if (IMAGE.test(path)) return
-  scanText(label, read(), { lockfile: path === 'package-lock.json' })
+  scanText(label, read(), { lockfile: path === 'package-lock.json', nameAccepted })
 }
 
 /** Dependabot signs its commits with GitHub's public support address. Only that exact line is let through. */
 const BOT_SIGN_OFF = /^Signed-off-by: dependabot\[bot\] <support@github\.com>$/gm
 
 /** Every file and message in the given commits, including content later removed. */
-function scanCommits(range) {
+function scanCommits(range, accepted = new Set()) {
   for (const sha of git('rev-list', ...range).split('\n').filter(Boolean)) {
     const short = sha.slice(0, 7)
     scanText(`commit ${short} message`, git('log', '-1', '--format=%B', sha).replace(/^Co-Authored-By:.*$/gim, '').replace(BOT_SIGN_OFF, ''))
     for (const path of list('diff-tree', '--root', '--no-commit-id', '-r', '-z', '--name-only', '--diff-filter=ACMRT', sha)) {
-      scanFile(path, () => git('show', `${sha}:${path}`), `commit ${short} ${path}`)
+      scanFile(path, () => git('show', `${sha}:${path}`), `commit ${short} ${path}`, (line) => accepted.has(`${sha} ${path}:${line}`))
     }
   }
 }
@@ -178,7 +183,7 @@ if (mode === 'staged') {
   for (const path of list('ls-files', '-co', '--exclude-standard', '-z')) {
     if (existsSync(path)) scanFile(path, () => readFileSync(path, 'utf8'))
   }
-  if (git('rev-list', '--all', '--max-count=1').trim()) scanCommits(['--all'])
+  if (git('rev-list', '--all', '--max-count=1').trim()) scanCommits(['--all'], reviewed)
 } else {
   console.error('usage: guard.mjs staged | message <file> | push | all')
   process.exit(2)
